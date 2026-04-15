@@ -1,0 +1,992 @@
+THIS IS A ( AI-VOICE AGENT BASED VIRTUAL INTERVIEW PLATFORM )
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InterviewAI - Real-Time Voice Interview Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@pinecone-database/pinecone@latest/dist/pinecone.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .recording { animation: pulse 1.5s infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg text-white overflow-hidden">
+    <!-- Header -->
+    <header class="px-6 py-4 border-b border-white/20">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-bold">InterviewAI</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button id="settingsBtn" class="p-2 hover:bg-white/20 rounded-lg transition-all">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex h-[calc(100vh-80px)] max-w-7xl mx-auto">
+        <!-- Left Panel - Interview Interface -->
+        <div class="w-1/2 p-8 flex flex-col">
+            <!-- Video/Avatar Section -->
+            <div class="flex-1 flex items-center justify-center mb-8">
+                <div class="glass p-8 rounded-3xl w-full max-w-md text-center">
+                    <div id="interviewerAvatar" class="w-32 h-32 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full mx-auto mb-6 flex items-center justify-center text-4xl font-bold shadow-2xl">
+                        👨‍💼
+                    </div>
+                    <h2 id="interviewerName" class="text-2xl font-bold mb-2">Mr. VAIBHAV CHINCHULKAR</h2>
+                    <p id="interviewerRole" class="text-white/70 mb-6">Senior AI Interview Specialist</p>
+                    <div id="statusIndicator" class="w-4 h-4 bg-green-400 rounded-full mx-auto mb-2 recording"></div>
+                    <p id="statusText" class="text-sm text-white/70">Listening...</p>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="glass p-6 rounded-3xl mb-6">
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <button id="micBtn" class="p-4 rounded-2xl bg-white/20 hover:bg-white/30 transition-all flex items-center justify-center space-x-3 group">
+                        <div id="micIcon" class="w-6 h-6">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4 0h-4m4 0V7a4 4 0 00-8 0v4m0 0H3m4 0h4m0-4h4m-4 0H3"></path>
+                            </svg>
+                        </div>
+                        <span id="micText" class="font-medium">Start Speaking</span>
+                    </button>
+                    <button id="stopBtn" class="p-4 rounded-2xl bg-red-500/30 hover:bg-red-500/50 transition-all flex items-center justify-center space-x-3 opacity-50">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
+                        </svg>
+                        <span>Stop</span>
+                    </button>
+                </div>
+                <div class="text-center">
+                    <div class="w-full bg-white/20 rounded-xl h-2">
+                        <div id="progressBar" class="bg-white h-2 rounded-xl transition-all" style="width: 0%"></div>
+                    </div>
+                    <p class="text-xs mt-2 text-white/70">Interview Progress</p>
+                </div>
+            </div>
+
+            <!-- Next Question Preview -->
+            <div class="glass p-6 rounded-3xl">
+                <h3 class="font-semibold mb-4 flex items-center space-x-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>Next Question</span>
+                </h3>
+                <p id="nextQuestion" class="text-white/90">Ready for your first question?</p>
+            </div>
+        </div>
+
+        <!-- Right Panel - Transcript & Analysis -->
+        <div class="w-1/2 p-8 border-l border-white/20 overflow-y-auto">
+            <!-- Transcript -->
+            <div class="glass p-6 rounded-3xl mb-6 sticky top-0 bg-black/20 backdrop-blur-sm">
+                <h3 class="font-semibold mb-4 flex items-center space-x-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path>
+                    </svg>
+                    <span>Live Transcript</span>
+                </h3>
+                <div id="transcript" class="space-y-4 max-h-96 overflow-y-auto text-sm"></div>
+            </div>
+
+            <!-- Real-time Analysis -->
+            <div class="glass p-6 rounded-3xl">
+                <h3 class="font-semibold mb-4 flex items-center space-x-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <span>AI Analysis</span>
+                </h3>
+                <div id="analysis" class="space-y-3 text-sm">
+                    <div class="flex items-center space-x-3 p-3 bg-white/10 rounded-xl">
+                        <div class="w-2 h-2 bg-green-400 rounded-full"></div>
+                        <span>Confidence: <span id="confidenceScore" class="font-semibold text-green-400">85%</span></span>
+                    </div>
+                    <div class="flex items-center space-x-3 p-3 bg-white/10 rounded-xl">
+                        <div class="w-2 h-2 bg-blue-400 rounded-full"></div>
+                        <span>Clarity: <span id="clarityScore" class="font-semibold text-blue-400">92%</span></span>
+                    </div>
+                    <div class="flex items-center space-x-3 p-3 bg-white/10 rounded-xl">
+                        <div class="w-2 h-2 bg-yellow-400 rounded-full"></div>
+                        <span>Relevance: <span id="relevanceScore" class="font-semibold text-yellow-400">78%</span></span>
+                    </div>
+                    <div id="feedback" class="mt-4 p-3 bg-gradient-to-r from-green-500/20 to-blue-500/20 rounded-xl text-sm"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+        <div class="glass p-8 rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold">Settings</h2>
+                <button id="closeSettings" class="p-2 hover:bg-white/20 rounded-xl">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Interview Type</label>
+                    <select id="interviewType" class="w-full p-3 bg-white/10 rounded-xl border border-white/20 focus:outline-none focus:border-white/50">
+                        <option>Technical Interview</option>
+                        <option>Behavioral Interview</option>
+                        <option>Case Study</option>
+                        <option>Leadership Interview</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Experience Level</label>
+                    <select id="experienceLevel" class="w-full p-3 bg-white/10 rounded-xl border border-white/20 focus:outline-none focus:border-white/50">
+                        <option>Entry Level</option>
+                        <option>Mid Level</option>
+                        <option>Senior Level</option>
+                        <option>Executive</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Duration</label>
+                    <input type="range" id="duration" min="15" max="60" value="30" class="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer">
+                    <span id="durationValue" class="text-sm text-white/70">30 minutes</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        class InterviewAI {
+            constructor() {
+                this.isRecording = false;
+                this.recognition = null;
+                this.transcript = [];
+
+                this.questions = {
+                    general: [
+                        "Can you walk me through your professional background and what led you to apply for this role?",
+                        "What initially sparked your interest in this position, and how does it align with your career goals?",
+                        "Describe a challenging project you've worked on. What was your role, and what was the outcome?",
+                        "How do you prioritize tasks when facing multiple tight deadlines?",
+                        "What do you consider your greatest professional strengths, and how have they benefited your teams?",
+                        "Where do you envision yourself in your career five years from now?",
+                        "Can you share the reasons behind your decision to leave your previous role?",
+                        "What motivates you most in your work, and how do you maintain that drive?",
+                        "Describe a situation where you had to manage high stress or pressure. How did you handle it?",
+                        "Tell me about a time when you collaborated with a difficult team member. What was the resolution?",
+                        "What are your short-term career objectives, and how do you plan to achieve them?",
+                        "How do you stay organized and manage your time effectively in a fast-paced environment?",
+                        "Describe a professional mistake you made and the key lessons you learned from it.",
+                        "What steps do you take to continue developing your skills and staying current in your field?",
+                        "How do you typically respond to constructive feedback or criticism?",
+                        "What does your ideal work environment look like, and why?",
+                        "If you were managing a team, what would your leadership style be?",
+                        "Walk me through your approach to solving a complex problem.",
+                        "Tell me about a time when you went above and beyond in your role. What drove you?",
+                        "Why do you believe you're the right fit for this position?",
+                        "What questions do you have for us about the role or company?",
+                        "How do you define success in your professional life?",
+                        "What are your salary expectations for this role?",
+                        "Are you open to relocation if required for the position?",
+                        "How do you adapt to changes in the workplace or project requirements?",
+                        "Describe a time when you had to quickly learn a new skill or tool. How did you approach it?",
+                        "What are your thoughts on maintaining work-life balance?",
+                        "How do you build and maintain strong relationships with colleagues?",
+                        "Tell me about your experience leading or mentoring others.",
+                        "What is your most significant professional achievement, and why does it stand out?",
+                        "How do you handle failure or setbacks in your work?",
+                        "What are some of your interests or hobbies outside of work, and how do they influence you professionally?",
+                        "How do you stay informed about industry trends and advancements?",
+                        "Describe a tough decision you had to make at work. What factors influenced your choice?",
+                        "What is your preferred communication style in a team setting?",
+                        "How do you prioritize tasks when everything seems urgent?",
+                        "Tell me about a project that didn't meet expectations. What did you learn?",
+                        "What are your views on remote or hybrid work arrangements?",
+                        "How do you both give and receive feedback effectively?",
+                        "What is your approach to fostering teamwork in a collaborative environment?",
+                        "Describe a time when you mentored someone. What was the impact?",
+                        "What are your long-term career aspirations?",
+                        "How do you handle ambiguity or uncertainty in projects?",
+                        "Tell me about your experience promoting diversity and inclusion in the workplace.",
+                        "What do you enjoy most about your current or most recent role?",
+                        "How do you stay motivated during repetitive or less engaging tasks?",
+                        "Describe a situation where you had to persuade others to adopt your idea.",
+                        "What aspects of company culture are most important to you?",
+                        "How do you measure and evaluate your own performance?",
+                        "What is one professional regret you have, and what did you learn from it?"
+                    ],
+                    programming: [
+                        "Which programming languages are you most proficient in, and why do you prefer them?",
+                        "Can you explain the key differences between compiled and interpreted languages, with examples?",
+                        "What are the core principles of object-oriented programming, and how do you apply them?",
+                        "Explain inheritance and polymorphism with a practical example from your experience.",
+                        "How does memory management differ in languages like Java versus C++?",
+                        "What are the implications of using == versus === in JavaScript comparisons?",
+                        "Describe recursion and provide a scenario where you'd use it over iteration.",
+                        "What is a RESTful API, and how have you implemented or consumed one?",
+                        "How do you handle exceptions and errors in your code to ensure robustness?",
+                        "Why is version control important, and what tools do you use?",
+                        "Explain the difference between Git merge and Git rebase, and when to use each.",
+                        "How do you interact with databases in your applications, and what best practices do you follow?",
+                        "Describe SQL joins and provide an example of a complex query you've written.",
+                        "What are the trade-offs between TCP and UDP for network communication?",
+                        "How do you optimize code for performance, and what tools do you use for profiling?",
+                        "What is unit testing, and how do you ensure comprehensive test coverage?",
+                        "Compare the waterfall model and agile methodologies in software development.",
+                        "What is CI/CD, and how have you implemented it in a project?",
+                        "How do you resolve merge conflicts in version control?"
+                    ],
+                    javascript: [
+                        "Explain the difference between == and === in JavaScript, and why strict equality matters.",
+                        "What is hoisting in JavaScript, and how can it affect code execution?",
+                        "Describe closures in JavaScript and provide a real-world use case.",
+                        "How do you manage asynchronous operations in JavaScript, such as promises and async/await?",
+                        "What is event bubbling, and how do you control it in DOM manipulation?",
+                        "How do you handle state management in a React application?",
+                        "Compare var, let, and const in JavaScript. When would you use each?",
+                        "How do you address CORS issues in web development?",
+                        "What are JavaScript prototypes, and how do they relate to inheritance?",
+                        "How do you debug and troubleshoot JavaScript applications effectively?"
+                    ],
+                    python: [
+                        "How do you handle exceptions in Python, and what are some common pitfalls?",
+                        "Explain the differences between lists, tuples, and dictionaries in Python.",
+                        "What are list comprehensions, and when should you use them?",
+                        "Describe decorators in Python and provide an example of their use.",
+                        "How do you perform file I/O operations in Python securely?",
+                        "What is the difference between shallow and deep copying in Python?",
+                        "How do you manage virtual environments for Python projects?",
+                        "Compare Python with another language you've used. What are the pros and cons?",
+                        "How do you optimize Python code for performance?",
+                        "What libraries or frameworks do you use for data analysis or web development in Python?"
+                    ],
+                    java: [
+                        "How does garbage collection work in Java, and how can you tune it?",
+                        "Explain the differences between interfaces and abstract classes in Java.",
+                        "How do you handle exceptions in Java, including checked and unchecked types?",
+                        "Compare ArrayList and LinkedList in Java. When would you choose one over the other?",
+                        "What are generics in Java, and why are they useful?",
+                        "How do you ensure thread safety in multi-threaded Java applications?",
+                        "Compare Java with another language like C#. What are the key differences?",
+                        "How do you manage memory leaks in Java applications?",
+                        "What is the Java Collections Framework, and how do you use it?",
+                        "How do you approach unit testing in Java using frameworks like JUnit?"
+                    ],
+                    databases: [
+                        "How do you design a database schema for a complex application?",
+                        "Explain SQL joins and provide examples of inner, outer, and self-joins.",
+                        "What are the differences between MySQL, PostgreSQL, and MongoDB?",
+                        "How do you optimize database queries for performance?",
+                        "What is database normalization, and when might you denormalize?",
+                        "Explain the CAP theorem and its implications for distributed databases.",
+                        "What are the differences between SQL and NoSQL databases?",
+                        "How do you handle database transactions and ensure ACID properties?",
+                        "What is indexing in databases, and how do you decide what to index?",
+                        "How do you secure a database against common vulnerabilities like SQL injection?"
+                    ],
+                    webdev: [
+                        "What is a RESTful API, and how do you design one?",
+                        "How do you handle CORS in web applications?",
+                        "Explain the Document Object Model (DOM) and its manipulation in JavaScript.",
+                        "What are the differences between frontend and backend development?",
+                        "How do you implement responsive design using CSS and media queries?",
+                        "Compare CSS Grid and Flexbox for layout purposes.",
+                        "How do you optimize website performance, including loading times?",
+                        "What are the differences between HTTP and HTTPS?",
+                        "How do you handle API rate limiting and throttling?",
+                        "What tools do you use for debugging web applications?"
+                    ],
+                    devops: [
+                        "What is CI/CD, and how have you implemented it?",
+                        "How do you resolve version control conflicts in a team setting?",
+                        "What is containerization, and how does Docker facilitate it?",
+                        "Explain CI/CD pipelines and the tools you've used to build them.",
+                        "What are the differences between Git and SVN?",
+                        "How do you manage branching strategies in Git?",
+                        "Compare pull requests and merge requests in version control.",
+                        "What are the differences between Docker and Kubernetes?",
+                        "How do you deploy applications to production environments?",
+                        "What is the difference between monolithic and microservices architectures?"
+                    ],
+                    testing: [
+                        "What is unit testing, and why is it important?",
+                        "Explain Test-Driven Development (TDD) and its benefits.",
+                        "What are the differences between black-box and white-box testing?",
+                        "How do you write effective unit tests?",
+                        "Compare integration testing and system testing.",
+                        "What is the difference between a bug and a defect?",
+                        "How do you prioritize bugs in a testing cycle?",
+                        "What are the differences between QA and QC?",
+                        "Explain automation testing and its advantages.",
+                        "What are the differences between manual and automated testing?"
+                    ],
+                    agile: [
+                        "Compare the waterfall model and agile methodologies.",
+                        "What are the differences between Agile and Scrum?",
+                        "How do you handle sprint planning in Scrum?",
+                        "Explain the differences between product backlog and sprint backlog.",
+                        "What are user stories, and how do you write them?",
+                        "What is the difference between an epic and a user story?",
+                        "How do you manage stakeholder expectations in an Agile project?",
+                        "What is the difference between project management and product management?",
+                        "Explain the concept of Minimum Viable Product (MVP).",
+                        "What are the differences between waterfall and spiral models?"
+                    ],
+                    security: [
+                        "How do you secure a web application against common threats?",
+                        "Explain the differences between authentication and authorization.",
+                        "What are the differences between encryption and hashing?",
+                        "How does SSL/TLS work to secure communications?",
+                        "Compare firewalls and antivirus software.",
+                        "How do you implement user authentication in an application?",
+                        "What are the differences between sessions and cookies?",
+                        "Explain JSON Web Tokens (JWT) and their use.",
+                        "What is OAuth, and how does it facilitate third-party access?",
+                        "Compare SOAP and REST APIs in terms of security."
+                    ],
+                    deployment: [
+                        "What is cloud computing, and what benefits does it offer?",
+                        "Compare monolithic and serverless architectures.",
+                        "How do you deploy applications using tools like Heroku or AWS?",
+                        "What are the differences between Docker and Kubernetes for deployment?",
+                        "Explain CI/CD pipelines for automated deployment.",
+                        "What are the differences between staging and production environments?",
+                        "How do you implement blue-green deployments?",
+                        "What is the difference between rollback and roll-forward strategies?",
+                        "Compare monolithic and distributed systems.",
+                        "How do you handle scalability in cloud deployments?"
+                    ],
+                    monitoring: [
+                        "How do you monitor application performance in production?",
+                        "What are the differences between logging and monitoring?",
+                        "Explain Application Performance Monitoring (APM) tools.",
+                        "What is the difference between alerts and notifications?",
+                        "How do you handle incident response and resolution?",
+                        "What are Service Level Agreements (SLAs) and Objectives (SLOs)?",
+                        "Compare horizontal and vertical scaling.",
+                        "Explain load balancing and its importance.",
+                        "What is the difference between caching and database storage?",
+                        "How do you use message queues in distributed systems?"
+                    ],
+                    project: [
+                        "How do you manage change in project requirements?",
+                        "What are the differences between synchronous and asynchronous communication?",
+                        "Explain message queues and their role in systems.",
+                        "Compare monolithic and distributed systems.",
+                        "How do you ensure scalability in project architecture?",
+                        "What are the differences between horizontal and vertical scaling?",
+                        "Explain load balancing techniques.",
+                        "What is the difference between caching and persistent storage?",
+                        "How do you incorporate security into project planning?",
+                        "What are the differences between encryption and hashing?"
+                    ],
+                    mathematics: [
+                        "What is the sum of the first 10 positive integers?",
+                        "Explain the Pythagorean theorem and provide an example.",
+                        "What is the difference between mean, median, and mode?",
+                        "Solve for x: 2x + 3 = 7.",
+                        "What is the area of a circle with radius 5 units?",
+                        "Explain prime numbers and give examples.",
+                        "What is the square root of 144?",
+                        "Describe the order of operations in mathematics (PEMDAS/BODMAS).",
+                        "What is a fraction, and how do you add two fractions?",
+                        "Explain basic probability: what is the probability of rolling a 6 on a fair die?",
+                        "What is the perimeter of a rectangle with length 8 and width 5?",
+                        "Solve the equation: 3(x - 2) = 12.",
+                        "What is the volume of a cube with side length 4?",
+                        "Explain the concept of percentages and how to calculate 20% of 150.",
+                        "What are integers, and what is their opposite?",
+                        "Describe symmetry in shapes, with examples.",
+                        "What is the greatest common divisor (GCD) of 12 and 18?",
+                        "Explain basic geometry: what is an angle, and types of angles?",
+                        "Solve: 5 + 3 * 2 - 4.",
+                        "What is a ratio, and how is it different from a proportion?"
+                    ],
+                    current_affairs: [
+                        "What recent development has occurred in artificial intelligence that you find most impactful?",
+                        "Can you discuss a major global event from the past year and its implications?",
+                        "What is your take on the current state of remote work trends?",
+                        "How has the COVID-19 pandemic affected the tech industry?",
+                        "What emerging technology are you most excited about, and why?",
+                        "Discuss the importance of cybersecurity in today's digital world.",
+                        "What are the key challenges facing renewable energy adoption?",
+                        "How do you think climate change will impact future job markets?",
+                        "What recent policy changes in technology regulation have you noticed?",
+                        "Explain the significance of quantum computing advancements.",
+                        "What is your opinion on the metaverse and its potential?",
+                        "How has social media evolved in the last few years?",
+                        "Discuss the role of blockchain beyond cryptocurrencies.",
+                        "What are the current trends in electric vehicle technology?",
+                        "How do geopolitical tensions affect global supply chains?",
+                        "What advancements in healthcare technology have impressed you?",
+                        "Explain the concept of Web3 and its implications.",
+                        "What is your view on the future of work post-pandemic?",
+                        "Discuss recent developments in space exploration.",
+                        "How has data privacy legislation changed in recent years?"
+                    ],
+                    engineering: [
+                        "What are the fundamental principles of software engineering?",
+                        "Explain the software development life cycle (SDLC).",
+                        "What is the difference between functional and non-functional requirements?",
+                        "Describe the concept of modularity in engineering design.",
+                        "How do you approach problem-solving in an engineering context?",
+                        "What is the importance of prototyping in engineering?",
+                        "Explain the trade-offs between quality, cost, and time in projects.",
+                        "What are the key considerations for system scalability?",
+                        "Describe the role of ethics in engineering decisions.",
+                        "How do you ensure reliability in engineered systems?",
+                        "What is the significance of standards in engineering?",
+                        "Explain the concept of risk assessment in engineering projects.",
+                        "How do you handle interdisciplinary collaboration in engineering?",
+                        "What are the challenges of integrating new technologies into existing systems?",
+                        "Describe the importance of documentation in engineering.",
+                        "How do you approach testing and validation in engineering?",
+                        "What is the role of simulation in engineering design?",
+                        "Explain the concept of sustainability in engineering.",
+                        "How do you manage project constraints in engineering?",
+                        "What are the key skills needed for a successful engineering career?"
+                    ]
+                };
+                this.currentCategory = 'general';
+                this.currentIndices = {};
+                for (let cat in this.questions) {
+                    this.currentIndices[cat] = 0;
+                }
+                this.isFollowUp = false;
+                this.synth = window.speechSynthesis;
+                this.hasAskedName = false;
+                this.userName = null;
+                this.init();
+            }
+
+            init() {
+                this.setupSpeechRecognition();
+                this.bindEvents();
+                this.updateNextQuestion();
+                this.simulateInterviewer();
+            }
+
+            setupSpeechRecognition() {
+                if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                    console.warn('Speech recognition not supported');
+                    return;
+                }
+
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                this.recognition = new SpeechRecognition();
+                this.recognition.continuous = true;
+                this.recognition.interimResults = true;
+                this.recognition.lang = 'en-US';
+
+                this.recognition.onstart = () => {
+                    this.isRecording = true;
+                    this.updateMicUI(true);
+                };
+
+                this.recognition.onresult = (event) => {
+                    let interimTranscript = '';
+                    let finalTranscript = '';
+
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const transcript = event.results[i][0].transcript;
+                        if (event.results[i].isFinal) {
+                            finalTranscript += transcript;
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+
+                    if (finalTranscript) {
+                        this.addToTranscript('You', finalTranscript);
+                        this.analyzeResponse(finalTranscript);
+                    }
+                };
+
+                this.recognition.onend = () => {
+                    if (this.isRecording) {
+                        this.recognition.start();
+                    }
+                };
+            }
+
+            bindEvents() {
+                document.getElementById('micBtn').addEventListener('click', () => this.toggleRecording());
+                document.getElementById('stopBtn').addEventListener('click', () => this.stopInterview());
+                document.getElementById('settingsBtn').addEventListener('click', () => this.showSettings());
+                document.getElementById('closeSettings').addEventListener('click', () => this.hideSettings());
+                document.getElementById('duration').addEventListener('input', (e) => {
+                    document.getElementById('durationValue').textContent = e.target.value + ' minutes';
+                });
+            }
+
+            speak(text) {
+                if (this.synth) {
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    // Optional: customize voice
+                    const voices = this.synth.getVoices();
+                    const englishVoice = voices.find(voice => voice.lang.startsWith('en'));
+                    if (englishVoice) {
+                        utterance.voice = englishVoice;
+                    }
+                    utterance.rate = 0.9; // Slightly slower for clarity
+                    utterance.pitch = 1;
+                    this.synth.speak(utterance);
+                }
+            }
+
+            toggleRecording() {
+                if (this.isRecording) {
+                    this.recognition.stop();
+                    this.isRecording = false;
+                    this.updateMicUI(false);
+                } else {
+                    this.recognition.start();
+                }
+            }
+
+            stopInterview() {
+                if (this.isRecording) {
+                    this.recognition.stop();
+                    this.isRecording = false;
+                    this.updateMicUI(false);
+                }
+                // Show summary or end
+                alert('Interview stopped. Thank you for participating!');
+            }
+
+            showSettings() {
+                document.getElementById('settingsModal').classList.remove('hidden');
+            }
+
+            hideSettings() {
+                document.getElementById('settingsModal').classList.add('hidden');
+            }
+
+            addToTranscript(speaker, text) {
+                const transcriptDiv = document.getElementById('transcript');
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `p-3 rounded-xl ${speaker === 'You' ? 'bg-blue-500/20 ml-8' : 'bg-white/10 mr-8'}`;
+                const displaySpeaker = speaker === 'You' ? (this.userName || 'You') : speaker;
+                messageDiv.innerHTML = `<strong>${displaySpeaker}:</strong> ${text}`;
+                transcriptDiv.appendChild(messageDiv);
+                transcriptDiv.scrollTop = transcriptDiv.scrollHeight;
+                this.transcript.push({speaker, text});
+            }
+
+            generateAIFeedback(text) {
+                let feedback = "";
+                let lowerText = text.toLowerCase();
+                let wordCount = text.split(' ').length;
+
+                // Check for length
+                if (wordCount < 10) {
+                    feedback += "Your answer is quite brief. Try to provide more detailed responses with specific examples. ";
+                }
+
+                // Check for filler words and hesitation
+                if (lowerText.includes('um') || lowerText.includes('uh') || lowerText.includes('er') || lowerText.includes('ah')) {
+                    feedback += "I noticed some hesitation sounds like 'um' or 'uh'. Practice speaking more confidently. ";
+                }
+
+                // Check for vague language
+                if (lowerText.includes('i think') || lowerText.includes('maybe') || lowerText.includes('probably') || lowerText.includes('kind of')) {
+                    feedback += "Using phrases like 'I think' or 'maybe' can make your answer sound uncertain. Be more assertive. ";
+                }
+
+                // Check for overusing 'like' or 'you know'
+                if ((lowerText.match(/like/g) || []).length > 2 || lowerText.includes('you know')) {
+                    feedback += "Avoid filler words like 'like' or 'you know' to maintain professionalism. ";
+                }
+
+                // Check for lack of quantification
+                if (!lowerText.includes('%') && !lowerText.includes('percent') && !/\d+/.test(text) && this.currentCategory !== 'general') {
+                    feedback += "Consider quantifying your achievements or experiences with numbers for stronger impact. ";
+                }
+
+                // Category-specific feedback
+                if (this.currentCategory === 'javascript') {
+                    if (lowerText.includes('==') && !lowerText.includes('===') && lowerText.includes('compare')) {
+                        feedback += "When comparing values in JavaScript, prefer === over == to avoid type coercion issues. ";
+                    }
+                    if (lowerText.includes('var') && !lowerText.includes('let') && !lowerText.includes('const')) {
+                        feedback += "Consider using let or const instead of var for better scoping in modern JavaScript. ";
+                    }
+                } else if (this.currentCategory === 'python') {
+                    if (lowerText.includes('print') && lowerText.includes('python 3') && !lowerText.includes('function')) {
+                        feedback += "In Python 3, print is a function, so use print() with parentheses. ";
+                    }
+                } else if (this.currentCategory === 'java') {
+                    if (lowerText.includes('string') && lowerText.includes('mutable')) {
+                        feedback += "Remember that Strings in Java are immutable. ";
+                    }
+                } else if (this.currentCategory === 'databases') {
+                    if (lowerText.includes('sql') && lowerText.includes('injection') && !lowerText.includes('prepared')) {
+                        feedback += "To prevent SQL injection, always use prepared statements or parameterized queries. ";
+                    }
+                } else if (this.currentCategory === 'webdev') {
+                    if (lowerText.includes('cors') && !lowerText.includes('headers')) {
+                        feedback += "CORS issues can be resolved by setting appropriate headers on the server. ";
+                    }
+                }
+
+                // General positive feedback if no issues
+                if (feedback === "") {
+                    const positives = [
+                        "Excellent response! You demonstrated strong communication skills and technical knowledge.",
+                        "Great answer! Your explanation was clear and well-structured.",
+                        "Impressive! You provided specific examples that showcase your expertise.",
+                        "Well done! Your answer shows deep understanding of the topic.",
+                        "Outstanding! You articulated complex concepts effectively."
+                    ];
+                    feedback = positives[Math.floor(Math.random() * positives.length)];
+                } else {
+                    feedback += "Keep practicing to improve your interview performance!";
+                }
+
+                return feedback;
+            }
+
+            generateFollowUpQuestion(text) {
+                let response = text.toLowerCase();
+                let followUps = [];
+
+                // Generate multiple contextual follow-up questions based on user response
+                if (response.includes('javascript') || response.includes('js')) {
+                    followUps.push("That's great! Can you tell me about a challenging React component you built and how you handled state management?");
+                    followUps.push("JavaScript is versatile! What's your favorite ES6+ feature and why?");
+                    followUps.push("Interesting! How do you handle asynchronous operations in JavaScript, and can you give an example of using promises or async/await?");
+                    followUps.push("I see you work with JS. How do you approach debugging complex JavaScript applications?");
+                    followUps.push("That's cool! Can you walk me through your process for optimizing JavaScript performance?");
+                } else if (response.includes('python')) {
+                    followUps.push("Python is excellent! What's a Python library you're particularly passionate about and why?");
+                    followUps.push("Data science with Python is fascinating! How do you approach data cleaning and preprocessing in your projects?");
+                    followUps.push("Web frameworks are powerful! Can you explain how you handle database migrations in your preferred Python framework?");
+                    followUps.push("I understand you use Python. How do you structure your Python projects for maintainability?");
+                    followUps.push("That's interesting! Can you share an experience where Python's simplicity solved a complex problem for you?");
+                } else if (response.includes('java')) {
+                    followUps.push("Java has strong OOP principles! How do you approach designing class hierarchies in your applications?");
+                    followUps.push("Spring is comprehensive! How do you handle dependency injection and what are the benefits you've experienced?");
+                    followUps.push("Mobile development is exciting! Can you walk me through your approach to handling different screen sizes in Android apps?");
+                    followUps.push("I see you work with Java. How do you manage memory and performance in large Java applications?");
+                    followUps.push("That's valuable! Can you explain your experience with Java concurrency and multithreading?");
+                } else if (response.includes('database') || response.includes('sql')) {
+                    followUps.push("Database design is key! Can you explain your approach to database normalization and when you might denormalize?");
+                    followUps.push("Relational databases are crucial! How do you optimize query performance in your applications?");
+                    followUps.push("NoSQL databases offer flexibility! When would you choose a NoSQL solution over a traditional relational database?");
+                    followUps.push("I understand database work. How do you handle database schema evolution in production environments?");
+                    followUps.push("That's important! Can you discuss your experience with database indexing and query optimization?");
+                } else if (response.includes('web') || response.includes('frontend') || response.includes('backend')) {
+                    followUps.push("Full-stack development is rewarding! What's your preferred tech stack and why does it work well for you?");
+                    followUps.push("Responsive design is essential! How do you ensure your web applications work well across different devices and screen sizes?");
+                    followUps.push("APIs are the backbone of modern apps! How do you handle API versioning and backward compatibility?");
+                    followUps.push("I see you do web development. How do you approach testing web applications, including both frontend and backend?");
+                    followUps.push("That's fascinating! Can you explain your process for deploying and maintaining web applications in production?");
+                } else if (response.includes('devops') || response.includes('ci') || response.includes('cd')) {
+                    followUps.push("DevOps culture is transformative! What's one DevOps practice that had the biggest impact on your team's productivity?");
+                    followUps.push("Containerization changes everything! How has Docker improved your development and deployment workflow?");
+                    followUps.push("Cloud platforms offer great scalability! Can you share an experience with scaling an application in the cloud?");
+                    followUps.push("I understand DevOps. How do you ensure security in your CI/CD pipelines?");
+                    followUps.push("That's impressive! Can you discuss your approach to monitoring and logging in distributed systems?");
+                } else if (response.includes('agile') || response.includes('scrum')) {
+                    followUps.push("Agile methodologies promote flexibility! How do you handle changing requirements during a sprint?");
+                    followUps.push("I see you use Agile. How do you measure the success of your Agile implementation?");
+                    followUps.push("That's relevant! Can you explain how you handle team retrospectives and continuous improvement?");
+                } else if (response.includes('test') || response.includes('testing')) {
+                    followUps.push("Testing ensures quality! What's your approach to balancing unit tests, integration tests, and end-to-end tests?");
+                    followUps.push("I understand testing. How do you approach test automation in your development process?");
+                    followUps.push("That's crucial! Can you discuss your experience with performance testing and load testing?");
+                } else if (response.includes('leadership') || response.includes('team') || response.includes('manage')) {
+                    followUps.push("Leadership is crucial! Can you give an example of how you motivated a team member who was struggling?");
+                    followUps.push("Team management is key! How do you handle conflicts within your development team?");
+                    followUps.push("I see you have leadership experience. How do you approach mentoring junior developers?");
+                } else if (response.includes('project') || response.includes('challenge')) {
+                    followUps.push("Learning from challenges is valuable! What was the most important lesson you learned from that experience?");
+                    followUps.push("Project management is complex! How do you prioritize tasks when managing multiple projects?");
+                    followUps.push("That's insightful! Can you discuss how you handle project risks and mitigation strategies?");
+                } else if (response.includes('future') || response.includes('goals') || response.includes('learn')) {
+                    followUps.push("Continuous learning is key! What new technology or skill are you most excited to explore next?");
+                    followUps.push("Future-focused thinking is great! How do you stay updated with emerging technologies in your field?");
+                    followUps.push("I appreciate your forward-thinking! What trends do you see shaping the future of software development?");
+                } else {
+                    // General follow-ups based on response characteristics
+                    if (text.length < 50) {
+                        followUps.push("That's concise! Can you elaborate on that point a bit more?");
+                    }
+                    if (response.includes('experience') || response.includes('worked')) {
+                        followUps.push("Experience is valuable! What was the most challenging aspect of that role?");
+                    }
+                    if (response.includes('learn') || response.includes('study')) {
+                        followUps.push("Learning is ongoing! What's the most useful resource you've found for continuous learning?");
+                    }
+                    if (response.includes('team')) {
+                        followUps.push("Team collaboration is essential! How do you prefer to communicate within development teams?");
+                    }
+                }
+
+                // Return a random follow-up if any were generated
+                return followUps.length > 0 ? followUps[Math.floor(Math.random() * followUps.length)] : null;
+            }
+
+            generateContextualFollowUp(userResponse, currentQuestion) {
+                let response = userResponse.toLowerCase();
+                let followUps = [];
+
+                // Extract key entities and topics from the response
+                const topics = this.extractTopics(response);
+                
+                // Generate follow-ups based on specific keywords and context
+                if (topics.includes('Challenge') || topics.includes('Problem') || topics.includes('Difficult')) {
+                    followUps.push(`That's interesting! How did you overcome that ${this.extractNoun(response)} challenge?`);
+                    followUps.push("What was the most difficult part of handling that situation?");
+                    followUps.push("How did you measure whether your solution was successful?");
+                    followUps.push("What would you do differently if you faced a similar challenge today?");
+                } 
+                
+                if (topics.includes('Team') || topics.includes('Collaboration') || topics.includes('Group')) {
+                    followUps.push("How did the team respond to your approach?");
+                    followUps.push("What was your role in facilitating team collaboration?");
+                    followUps.push("How did you handle disagreements within the team?");
+                    followUps.push("Can you give me a specific example of how you contributed to the team's success?");
+                }
+                
+                if (topics.includes('Achievement') || topics.includes('Success') || topics.includes('Accomplished')) {
+                    followUps.push("What metrics or KPIs did you use to measure that success?");
+                    followUps.push("How did this achievement impact your career trajectory?");
+                    followUps.push("What was the business value or ROI of that accomplishment?");
+                    followUps.push("How did you document and share this achievement with stakeholders?");
+                }
+                
+                if (topics.includes('Learning') || topics.includes('Learned') || topics.includes('Discovered')) {
+                    followUps.push("How have you applied that learning in subsequent projects?");
+                    followUps.push("What resources or mentors helped you learn that?");
+                    followUps.push("How do you stay updated with similar topics?");
+                    followUps.push("Can you share how this learning influenced your approach to similar situations?");
+                }
+                
+                if (topics.includes('Deadline') || topics.includes('Timeline') || topics.includes('Rush')) {
+                    followUps.push("How did you prioritize tasks to meet that deadline?");
+                    followUps.push("Was there any trade-off you had to make? If so, explain your reasoning.");
+                    followUps.push("How do you typically manage time pressure in your work?");
+                }
+                
+                if (topics.includes('Technology') || topics.includes('Tool') || topics.includes('Framework')) {
+                    const tech = this.extractTechnology(response);
+                    if (tech) {
+                        followUps.push(`Why did you choose ${tech} for that project?`);
+                        followUps.push(`How would you compare ${tech} with other similar solutions?`);
+                        followUps.push(`What challenges did you face with ${tech}?`);
+                        followUps.push(`What are the strengths and weaknesses of ${tech}?`);
+                    }
+                }
+                
+                if (topics.includes('Goal') || topics.includes('Objective') || topics.includes('Plan')) {
+                    followUps.push("How did you measure progress toward that goal?");
+                    followUps.push("What obstacles did you encounter while pursuing that objective?");
+                    followUps.push("How do you adjust your plans when circumstances change?");
+                }
+                
+                if (topics.includes('Decision') || topics.includes('Chose') || topics.includes('Selected')) {
+                    followUps.push("What factors did you consider before making that decision?");
+                    followUps.push("Did you consult with anyone before deciding?");
+                    followUps.push("In hindsight, would you make the same decision?");
+                    followUps.push("What was the outcome of that decision?");
+                }
+                
+                // Engagement depth follow-ups
+                if (userResponse.length < 50) {
+                    followUps.push("Could you elaborate on that with more details or examples?");
+                    followUps.push("That's a good start! Can you go deeper into that topic?");
+                }
+                
+                if (userResponse.length > 200) {
+                    followUps.push("Excellent detailed response! Among all those points, which one do you think was most critical?");
+                    followUps.push("You mentioned several things - which aspect had the biggest impact?");
+                }
+                
+                // Skill-specific follow-ups based on category
+                if (this.currentCategory === 'programming' || this.currentCategory === 'javascript') {
+                    if (response.includes('bug') || response.includes('error')) {
+                        followUps.push("How do you typically debug similar issues in the future?");
+                        followUps.push("Did you implement any preventative measures after encountering that bug?");
+                    }
+                }
+                
+                if (this.currentCategory === 'databases') {
+                    if (response.includes('query') || response.includes('slow')) {
+                        followUps.push("How did you optimize that query or database operation?");
+                        followUps.push("Did you consider indexing or other optimization techniques?");
+                    }
+                }
+                
+                if (this.currentCategory === 'devops' || this.currentCategory === 'deployment') {
+                    if (response.includes('deploy') || response.includes('production')) {
+                        followUps.push("How did you ensure zero downtime during that deployment?");
+                        followUps.push("What monitoring and rollback strategies did you have in place?");
+                    }
+                }
+                
+                // Return a random follow-up from the generated options
+                if (followUps.length > 0) {
+                    return followUps[Math.floor(Math.random() * followUps.length)];
+                }
+                return null;
+            }
+
+            extractTopics(text) {
+                const topics = [];
+                const keywords = {
+                    'Challenge': ['challenge', 'difficult', 'hard', 'struggled', 'problem', 'obstacle'],
+                    'Team': ['team', 'colleague', 'together', 'collaboration', 'group', 'department'],
+                    'Achievement': ['achieved', 'accomplished', 'success', 'won', 'delivered', 'completed'],
+                    'Learning': ['learned', 'discovered', 'understood', 'realized', 'found', 'new'],
+                    'Deadline': ['deadline', 'timeline', 'rush', 'urgent', 'pressure', 'time'],
+                    'Technology': ['technology', 'tool', 'framework', 'library', 'language', 'platform', 'software'],
+                    'Goal': ['goal', 'objective', 'target', 'aim', 'purpose', 'intended'],
+                    'Decision': ['decided', 'chose', 'selected', 'determining', 'choice', 'option']
+                };
+                
+                for (let topic in keywords) {
+                    if (keywords[topic].some(keyword => text.includes(keyword))) {
+                        topics.push(topic);
+                    }
+                }
+                return topics;
+            }
+
+            extractTechnology(text) {
+                const techs = ['javascript', 'python', 'java', 'react', 'vue', 'angular', 'node', 'django', 'flask', 'spring', 'sql', 'mongodb', 'postgresql', 'docker', 'kubernetes', 'aws', 'azure', 'git', 'jenkins', 'gitlab'];
+                for (let tech of techs) {
+                    if (text.includes(tech)) {
+                        return tech;
+                    }
+                }
+                return null;
+            }
+
+            extractNoun(text) {
+                const nouns = ['project', 'task', 'issue', 'bug', 'problem', 'situation', 'scenario'];
+                for (let noun of nouns) {
+                    if (text.includes(noun)) {
+                        return noun;
+                    }
+                }
+                return 'situation';
+            }
+
+            // Replace the existing analyzeResponse method with this enhanced version
+            analyzeResponse(text) {
+                if (this.hasAskedName && !this.userName) {
+                    this.userName = text.trim();
+                    this.hasAskedName = false;
+                    const startGreetings = [
+                        `Thank you, ${this.userName}! Now let's begin the interview. I'll be analyzing your responses in real-time and providing feedback. Here's our first question.`,
+                        `Great, ${this.userName}! I'm ready to start. As we proceed, I'll give you feedback on your answers. Let's dive in with the first question.`,
+                        `Nice to meet you, ${this.userName}! I'll guide our conversation naturally and offer insights. Ready for the first question?`,
+                        `Thanks for sharing your name, ${this.userName}! Let's get started with the interview. I'll provide real-time analysis as we go.`,
+                        `Hello, ${this.userName}! Excited to begin. I'll ask questions and give feedback throughout. Here's the first one.`
+                    ];
+                    const startGreeting = startGreetings[Math.floor(Math.random() * startGreetings.length)];
+                    setTimeout(() => {
+                        this.addToTranscript('AI Interviewer', startGreeting);
+                        setTimeout(() => this.askQuestion(), 2000);
+                    }, 1000);
+                    return;
+                }
+
+                // Simulate AI analysis
+                const confidence = Math.floor(Math.random() * 20) + 80;
+                const clarity = Math.floor(Math.random() * 20) + 80;
+                const relevance = Math.floor(Math.random() * 20) + 70;
+                document.getElementById('confidenceScore').textContent = confidence + '%';
+                document.getElementById('clarityScore').textContent = clarity + '%';
+                document.getElementById('relevanceScore').textContent = relevance + '%';
+
+                let feedback = this.generateAIFeedback(text);
+                document.getElementById('feedback').textContent = feedback;
+
+                // Use original generateFollowUpQuestion
+                let followUpQuestion = this.generateFollowUpQuestion(text);
+
+                let response = text.toLowerCase();
+                let newCategory = 'general';
+                if (response.includes('javascript') || response.includes('js') || response.includes('react') || response.includes('node') || response.includes('frontend')) {
+                    newCategory = 'javascript';
+                } else if (response.includes('python') || response.includes('django') || response.includes('flask')) {
+                    newCategory = 'python';
+                } else if (response.includes('java') || response.includes('spring') || response.includes('jvm') || response.includes('android')) {
+                    newCategory = 'java';
+                } else if (response.includes('database') || response.includes('sql') || response.includes('mysql') || response.includes('postgres') || response.includes('mongodb')) {
+                    newCategory = 'databases';
+                } else if (response.includes('web') || response.includes('html') || response.includes('css') || response.includes('api') || response.includes('rest')) {
+                    newCategory = 'webdev';
+                } else if (response.includes('devops') || response.includes('ci') || response.includes('cd') || response.includes('docker') || response.includes('kubernetes') || response.includes('aws') || response.includes('azure')) {
+                    newCategory = 'devops';
+                } else if (response.includes('test') || response.includes('testing')) {
+                    newCategory = 'testing';
+                } else if (response.includes('agile') || response.includes('scrum')) {
+                    newCategory = 'agile';
+                } else if (response.includes('security') || response.includes('auth')) {
+                    newCategory = 'security';
+                } else if (response.includes('deploy') || response.includes('serverless')) {
+                    newCategory = 'deployment';
+                }
+                this.currentCategory = newCategory;
+
+                let nextQuestion;
+                if (followUpQuestion && Math.random() < 0.8) { // 80% chance for contextual follow-up
+                    nextQuestion = followUpQuestion;
+                    this.isFollowUp = true;
+                } else {
+                    let cat = this.currentCategory;
+                    let idx = this.currentIndices[cat];
+                    if (idx >= this.questions[cat].length) {
+                        idx = 0;
+                        this.currentIndices[cat] = 0;
+                    }
+                    nextQuestion = this.questions[cat][idx];
+                    this.currentQuestion = nextQuestion;
+                    this.currentIndices[cat]++;
+                    this.isFollowUp = false;
+                }
+
+                document.getElementById('nextQuestion').textContent = nextQuestion;
+                this.updateProgress();
+                setTimeout(() => this.askQuestion(nextQuestion), 2000);
+            }
+        }
+
+        // Initialize the app
+        new InterviewAI();
+    </script>
+</body>
+</html>
